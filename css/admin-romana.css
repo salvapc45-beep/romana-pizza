@@ -1,0 +1,72 @@
+/* Romana Pizza · piezas propias del panel: cocina, ingredientes, menú */
+.side .brand-word b { color: #fff; } .side .brand-word span { color: var(--gold-hi); }
+.side .logo-mark { background: #fff; border-radius: 50%; }
+.tab.on .i { color: var(--red); }
+.chip.on b { color: #FFB4A8; }
+
+/* Cocina */
+.kboard { display: grid; gap: 14px; grid-auto-flow: column; grid-auto-columns: minmax(290px, 86vw); overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+@media (min-width: 960px) { .kboard { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; } }
+.kcol { scroll-snap-align: start; display: grid; gap: 10px; align-content: start; padding: 12px; border-radius: 18px; background: var(--cream-2); min-height: 60vh; }
+.kcol-h { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 4px; }
+.kcol-h b { font-variation-settings: "wdth" 70; font-weight: 800; text-transform: uppercase; font-size: 17px; letter-spacing: .02em; }
+.kcol-h span { min-width: 26px; height: 26px; padding: 0 8px; border-radius: 13px; display: grid; place-items: center; background: var(--paper); font-weight: 700; font-size: 13px; }
+.kcard { display: grid; gap: 10px; padding: 14px; border-radius: 16px; background: var(--paper); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); animation: viewIn .4s var(--ease) both; }
+.kcard.fresh { box-shadow: 0 0 0 3px var(--red), var(--shadow-2); }
+.kcard.late { box-shadow: inset 0 0 0 2px #E89A00, var(--shadow-1); }
+.kcard header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.kcard .kno { font-variation-settings: "wdth" 66; font-weight: 800; font-size: 26px; line-height: 1; }
+.ktag { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: var(--pill); font-size: 12px; font-weight: 700; background: var(--cream-2); }
+.ktag .i { width: 14px; height: 14px; }
+.ktag.mesa { background: var(--ok-wash); color: var(--ok); } .ktag.web { background: var(--gold-wash); color: var(--red-deep); } .ktag.caja { background: var(--info-wash); color: var(--info); }
+.ktimer { margin-left: auto; font-weight: 800; font-size: 15px; display: inline-flex; align-items: center; gap: 4px; }
+.ktimer .i { width: 16px; height: 16px; }
+.ktimer.warn { color: #B06A00; } .ktimer.bad { color: var(--bad); }
+.kitems { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.kitems li { display: grid; grid-template-columns: 34px 1fr; gap: 8px; font-size: 15px; line-height: 1.3; }
+.kitems li > b { display: grid; place-items: center; height: 30px; border-radius: 9px; background: var(--ink); color: #fff; font-size: 15px; }
+.kitems small { display: block; color: var(--ink-2); font-size: 13px; }
+.kitems small .rm { color: var(--bad); font-weight: 700; }
+.kmeta { font-size: 13px; color: var(--ink-2); display: grid; gap: 2px; }
+.knote { padding: 8px 10px; border-radius: 10px; background: var(--warn-wash); color: var(--warn); font-size: 13.5px; font-weight: 600; }
+.kact { display: flex; gap: 8px; }
+.kact .btn { flex: 1; min-height: 48px; }
+.kact .icon-btn { box-shadow: inset 0 0 0 1px var(--line-2); border-radius: 14px; width: 48px; height: 48px; }
+.kempty { padding: 30px 10px; text-align: center; color: var(--ink-3); font-size: 14px; }
+
+/* Ingredientes */
+.ing-row { display: grid; grid-template-columns: 34px minmax(0, 1.4fr) repeat(3, minmax(64px, .6fr)) auto auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ing-row input[type="color"] { width: 34px; height: 34px; border: 0; padding: 0; background: none; border-radius: 50%; overflow: hidden; cursor: pointer; }
+.ing-row input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; } .ing-row input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.ing-row .input { min-height: 40px; padding: 8px 10px; font-size: 15px; }
+.ing-head { font-size: 12px; font-weight: 700; color: var(--ink-2); border-bottom: 0; padding-bottom: 0; }
+.ing-head span:not(:empty) { padding-left: 2px; }
+@media (max-width: 700px) {
+  .ing-row { grid-template-columns: 34px minmax(0, 1fr) auto auto; }
+  .ing-row .pz { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .ing-head { display: none; }
+}
+@media (min-width: 701px) { .ing-row .pz { display: contents; } }
+.pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px 0 9px; border-radius: var(--pill); box-shadow: inset 0 0 0 1.5px var(--line-2); font-size: 13.5px; font-weight: 600; }
+.pick button i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+.pick button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--red); background: var(--gold-wash); }
+.price3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.qrs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.qrs .offer-item { padding: 10px 12px; }
+
+/* Ticket de cocina (impresora térmica 80 mm) */
+#printArea { display: none; }
+@media print {
+  @page { size: 80mm auto; margin: 4mm; }
+  body.admin > *:not(#printArea) { display: none !important; }
+  #printArea { display: block !important; font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace; color: #000; width: 72mm; }
+  #printArea h1 { font-size: 20px; margin: 0 0 4px; text-align: center; }
+  #printArea .c { text-align: center; } #printArea hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+  #printArea .it { display: grid; grid-template-columns: 24px 1fr; gap: 4px; margin: 4px 0; font-size: 14px; font-weight: 700; }
+  #printArea .it small { display: block; font-size: 12px; font-weight: 400; }
+}
+
+/* Sin animación de entrada cuando la misma vista se repinta por datos nuevos */
+#view.same .content, #view.same .kcard:not(.fresh), #view.same .pos-tile, #view.same .orow:not(.fresh), #view.same .prow, #view.same .tline, #view.same .kpi, #view.same .bar-grow { animation: none !important; }
+.kact .btn { padding: 0 14px; white-space: nowrap; }

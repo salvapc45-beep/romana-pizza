@@ -1,0 +1,89 @@
+rules_version = '2';
+
+// Reglas de seguridad de Romana Pizza (proyecto de Firebase propio de Romana)
+// Roles (colección /admins/{uid}, campo "role"):
+//   admin  → todo (si no tiene campo role también es admin)
+//   cajero → cocina, pedidos, caja, disponibilidad del menú e ingredientes; no cambia precios ni ajustes
+//   cocina → ve y avanza los pedidos
+// El público ve el menú, crea pedidos y consulta el estado de su pedido.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function staffPath() { return /databases/$(database)/documents/admins/$(request.auth.uid); }
+    function isStaff() { return signedIn() && exists(staffPath()) && get(staffPath()).data.get('disabled', false) != true; }
+    function role() { return get(staffPath()).data.get('role', 'admin'); }
+    function isOwner() { return isStaff() && role() == 'admin'; }
+    function isSeller() { return isStaff() && role() in ['admin', 'cajero']; }
+    function isKitchen() { return isStaff() && role() in ['admin', 'cajero', 'cocina']; }
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    function counterPath() { return /databases/$(database)/documents/meta/counter; }
+
+    match /settings/{id} {
+      allow read: if true;
+      allow create: if isOwner();
+      // El cajero solo puede marcar ingredientes como agotados o disponibles
+      allow update: if isOwner() || (isSeller() && onlyChanges(['ingredients']));
+    }
+
+    match /products/{id} {
+      allow read: if resource.data.visible == true || isStaff();
+      allow create, delete: if isOwner();
+      allow update: if isOwner() || (isSeller() && onlyChanges(['available', 'updatedAt']));
+    }
+
+    match /media/{id} {
+      allow read: if true;
+      allow write: if isOwner() && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+    }
+
+    match /proofs/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['data', 'createdAt'])
+        && request.resource.data.data is string
+        && request.resource.data.data.matches('^data:image/.*')
+        && request.resource.data.data.size() < 1000000;
+      allow read: if isSeller();
+      allow delete: if isOwner();
+    }
+
+    match /coupons/{code} {
+      allow get: if true;
+      allow list, create, delete: if isOwner();
+      allow update: if isOwner()
+        || (onlyChanges(['uses']) && request.resource.data.uses == resource.data.uses + 1);
+    }
+
+    // Contador de pedidos (RP-0001…): solo sube de uno en uno
+    match /meta/counter {
+      allow read: if true;
+      allow create: if request.resource.data.n == 1;
+      allow update: if request.resource.data.n == resource.data.n + 1 || isOwner();
+    }
+
+    match /orders/{num} {
+      allow read, update: if isKitchen();
+      allow delete: if isOwner();
+      allow create: if request.resource.data.number == num
+        && request.resource.data.n == getAfter(counterPath()).data.n
+        && (!exists(counterPath()) || getAfter(counterPath()).data.n == get(counterPath()).data.n + 1)
+        && (request.resource.data.status in ['por_verificar', 'pendiente'] || isSeller())
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.items.size() <= 60;
+    }
+
+    // Estado público del pedido (sin datos personales)
+    match /tracking/{num} {
+      allow get: if true;
+      allow list: if isStaff();
+      allow create: if existsAfter(/databases/$(database)/documents/orders/$(num))
+        && (request.resource.data.status in ['por_verificar', 'pendiente'] || isSeller());
+      allow update, delete: if isKitchen();
+    }
+
+    match /admins/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isOwner();
+      allow write: if isOwner();
+    }
+  }
+}
