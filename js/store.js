@@ -213,7 +213,7 @@ function paintMenu(term = "") {
   $("#cats").innerHTML = `<span class="cat-ink" id="catInk"></span>` + cats.map((c, i) => `<a class="cat ${i === 0 ? "on" : ""}" href="#c-${esc(c.id)}" data-cat="${esc(c.id)}">${esc(c.name)}</a>`).join("");
   let n = 0;
   box.innerHTML = cats.map((c) => `<section class="msec" id="c-${esc(c.id)}" data-sec="${esc(c.id)}"><h2>${esc(c.name)}</h2><div class="mgrid">${list.filter((p) => p.category === c.id).map((p) => itemHTML(p, n++)).join("")}</div></section>`).join("")
-    || `<div class="empty">${icon("search")}<h2>No encontramos “${esc(term)}”</h2><p>Prueba con pizza, combo o tequeños.</p></div>`;
+    || (term ? `<div class="empty">${icon("search")}<h2>No encontramos “${esc(term)}”</h2><p>Prueba con pizza, combo o tequeños.</p></div>` : `<div class="empty">${icon("pizza")}<h2>El menú se está preparando</h2><p>Vuelve en un momento o escríbenos por WhatsApp.</p></div>`);
   requestAnimationFrame(() => moveInk(false));
   spy.disconnect(); $$(".msec").forEach((s) => spy.observe(s));
 }
