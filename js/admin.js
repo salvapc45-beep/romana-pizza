@@ -505,7 +505,7 @@ function posPizza(p, el) {
     sh.innerHTML = `<div class="sheet-head"><h2>${esc(p.name)}</h2><button class="icon-btn" data-close aria-label="Cerrar">${icon("x")}</button></div>
       <div class="sheet-body">
         <div class="block-a"><h3>Tamaño</h3><div class="var-grid">${sizes().map((z) => `<button class="var-btn ${st.size === z.id ? "on" : ""}" data-sz="${z.id}" style="${st.size === z.id ? "box-shadow:inset 0 0 0 2px var(--red);background:var(--gold-wash)" : ""}"><span>${esc(z.name)}</span><b class="num" style="color:var(--ink)">${usd(p.prices?.[z.id] || 0)}</b></button>`).join("")}</div></div>
-        ${p.halfHalf !== false ? `<div class="block-a"><h3>Mitad y mitad</h3><select class="select" id="ph"><option value="">Toda de ${esc(p.name)}</option>${products.filter((x) => x.type === "pizza" && x.id !== p.id && x.available !== false).map((x) => `<option value="${x.id}" ${st.half === x.id ? "selected" : ""}>Mitad ${esc(x.name)}</option>`).join("")}</select></div>` : ""}
+        ${p.halfHalf !== false && st.size !== sizes()[0]?.id ? `<div class="block-a"><h3>Mitad y mitad</h3><select class="select" id="ph"><option value="">Toda de ${esc(p.name)}</option>${products.filter((x) => x.type === "pizza" && x.id !== p.id && x.available !== false).map((x) => `<option value="${x.id}" ${st.half === x.id ? "selected" : ""}>Mitad ${esc(x.name)}</option>`).join("")}</select></div>` : ""}
         ${(p.ingredients || []).length ? `<div class="block-a"><h3>Quitar</h3><div class="pick">${p.ingredients.map((id) => ingById(settings, id)).filter(Boolean).map((g) => `<button data-rm="${g.id}" aria-pressed="${st.removed.includes(g.id)}"><i style="background:${esc(g.color)}"></i>Sin ${esc(g.name.toLowerCase())}</button>`).join("")}</div></div>` : ""}
         <div class="block-a"><h3>Extras</h3><div class="pick">${(p.extras || []).map((id) => ingById(settings, id)).filter((g) => g && g.available !== false).map((g) => `<button data-ex="${g.id}" aria-pressed="${st.extras.includes(g.id)}"><i style="background:${esc(g.color)}"></i>${esc(g.name)} +${usd(g.price?.[st.size] || 0)}</button>`).join("")}</div></div>
         <label class="field"><span>Nota</span><input class="input" id="pn" value="${esc(st.note)}"></label>
@@ -516,7 +516,7 @@ function posPizza(p, el) {
   sh.onclick = (e) => {
     if (e.target.closest("[data-close]")) return closeSheet();
     st.note = $("#pn")?.value || "";
-    const z = e.target.closest("[data-sz]"); if (z) { st.size = z.dataset.sz; return paint(); }
+    const z = e.target.closest("[data-sz]"); if (z) { st.size = z.dataset.sz; if (st.size === sizes()[0]?.id) st.half = ""; return paint(); }
     const r = e.target.closest("[data-rm]"); if (r) { const id = r.dataset.rm; st.removed = st.removed.includes(id) ? st.removed.filter((x) => x !== id) : [...st.removed, id]; return paint(); }
     const x = e.target.closest("[data-ex]"); if (x) { const id = x.dataset.ex; st.extras = st.extras.includes(id) ? st.extras.filter((y) => y !== id) : [...st.extras, id]; return paint(); }
     if (e.target.closest("[data-add]")) { pos.lines.push({ productId: p.id, size: st.size, half: st.half, removed: st.removed, extras: st.extras, note: st.note, qty: 1 }); closeSheet(); viewPOS($("#view")); }

@@ -59,6 +59,7 @@ function navigate(hash, opts = {}) {
   route(opts);
 }
 window.addEventListener("popstate", () => route({ pop: true }));
+window.addEventListener("hashchange", () => { if (location.hash !== lastHash) route({ pop: true }); });
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a[href^='#/']");
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -73,8 +74,10 @@ function parse() {
   return { parts: path.split("/").filter(Boolean), q: new URLSearchParams(qs || "") };
 }
 
+let lastHash = "";
 function route(opts = {}) {
   if (!ready) return;
+  lastHash = location.hash;
   const { parts, q } = parse();
   const [a, b] = parts;
   if (a === "mesa" && b) { setMode("mesa", b.replace(/\D/g, "").slice(0, 3)); history.replaceState(null, "", "#/"); return route(); }
@@ -175,7 +178,7 @@ function renderCatalog(q) {
       <nav class="cats" id="cats" aria-label="Categorías"><span class="cat-ink" id="catInk"></span></nav>
     </div></div>
     <div class="wrap" id="menu"></div>
-    <div class="wrap">${infoHTML()}</div>
+    <div class="wrap">${infoHTML()}${faqHTML()}</div>
   </div>`;
   $$("[data-search]").forEach((i) => (i.value = term));
   paintMenu(term);
@@ -257,6 +260,25 @@ document.addEventListener("input", (e) => {
 });
 
 // ───────── Info: horario, eventos, opiniones ─────────
+function faqHTML() {
+  const sh = settings.shipping || {}, dl = sh.delivery || {}, zones = dl.zones || [];
+  const pays = Object.entries(settings.payments || {}).filter(([, v]) => v.enabled).map(([k]) => PAY_METHODS[k]?.label).filter(Boolean);
+  const list = (a) => a.length > 1 ? a.slice(0, -1).join(", ") + " y " + a.at(-1) : a[0] || "";
+  const Q = [
+    ["¿Cómo hago mi pedido?", "Toca lo que quieras, elige el tamaño y toca “Agregar”. Cuando termines toca “Ver mi pedido”, escribe tus datos, elige cómo lo recibes y cómo pagas, y al final toca “Enviar pedido por WhatsApp”. No necesitas crear una cuenta."],
+    ["¿Cómo sé que recibieron mi pedido?", "Al terminar te damos un número, por ejemplo RP-0012, y se abre WhatsApp con tu pedido escrito: solo toca enviar. Con ese número puedes ver en “Seguir mi pedido” si ya está en el horno o en camino."],
+    ["¿Cuánto tarda?", `Normalmente ${settings.prepTime || "entre 25 y 40 minutos"}. En horas de mucha demanda puede tardar un poco más; te avisamos por WhatsApp.`],
+    ...(dl.enabled ? [["¿Llegan a mi zona? ¿Cuánto cuesta el delivery?", `Llevamos a ${list(zones.map((z) => `${z.name} (${usd(z.cost)})`))}.${dl.freeFrom ? ` Si tu pedido pasa de ${usd(dl.freeFrom)}, el delivery es gratis.` : ""}${dl.min ? ` El pedido mínimo para delivery es ${usd(dl.min)}.` : ""} Si tu zona no aparece, escríbenos y te decimos.`]] : []),
+    ["¿Cómo puedo pagar?", `Aceptamos ${list(pays)}. Al elegir el método te mostramos los datos para pagar y el monto exacto.`],
+    ["¿Puedo pagar en bolívares?", `Sí. Todos los precios salen en dólares y en bolívares a la tasa BCV del día (hoy ${bsRaw(rate())} por dólar).`],
+    ["¿Qué es “mitad y mitad”?", "Desde la mediana puedes pedir una pizza con dos sabores, una mitad de cada uno. Se cobra el precio del sabor más caro."],
+    ["¿Puedo quitarle o agregarle ingredientes?", "Sí. Al abrir una pizza toca un ingrediente para quitarlo, o elige extras en “Agrégale”. También puedes armar la tuya desde cero en “Arma tu pizza”."],
+    ["Me equivoqué en el pedido, ¿qué hago?", "Escríbenos por WhatsApp con tu número de pedido y lo corregimos antes de que entre al horno."],
+    ["¿Puedo pedir si están cerrados?", "Sí. Haz tu pedido y elige la hora: lo preparamos apenas abramos."],
+    ["¿Hacen pizzas para eventos?", "Sí. Más arriba, en “Romana en tu evento”, nos dices la fecha y cuántas personas son, y te enviamos el presupuesto."]
+  ];
+  return `<section class="faq"><h2>Preguntas frecuentes</h2>${Q.map(([q, a]) => `<details><summary>${esc(q)}${icon("chevronDown", "sm")}</summary><p>${esc(a)}</p></details>`).join("")}</section>`;
+}
 function infoHTML() {
   const today = new Date().getDay();
   const fmt = (t) => { const [h, m] = t.split(":").map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "pm" : "am"}`; };
@@ -278,7 +300,7 @@ function bindInfo() {
     const b = e.target.closest("[data-star]"); if (!b) return; const n = +b.dataset.star;
     $$("#stars button").forEach((x, i) => x.classList.toggle("on", i < n));
     $("#fbOut").innerHTML = n >= 4 ? `<p>¡Gracias! ¿Nos dejas tu reseña en Google? Nos ayuda muchísimo.</p><a class="btn sm red" href="${esc(settings.reviewsUrl || "#")}" target="_blank" rel="noopener">Dejar reseña</a>`
-      : `<label class="field"><span>¿Qué podemos mejorar?</span><textarea class="textarea" id="fbT"></textarea></label><a class="btn sm wa" id="fbWa" target="_blank" rel="noopener" href="${waLink(settings.whatsapp, "")}">${icon("whatsapp", "sm")}Enviar al dueño</a>`;
+      : `<label class="field"><span>¿Qué podemos mejorar?</span><textarea class="textarea" id="fbT" maxlength="400"></textarea></label><a class="btn sm wa" id="fbWa" target="_blank" rel="noopener" href="${waLink(settings.whatsapp, "")}">${icon("whatsapp", "sm")}Enviar al dueño</a>`;
     const t = $("#fbT"); if (t) t.oninput = () => ($("#fbWa").href = waLink(settings.whatsapp, `Comentario para ${settings.storeName} (${n}/5): ${t.value}`));
   };
 }
@@ -295,7 +317,7 @@ function closeSheet(silent) {
   if (!ps.classList.contains("on")) return;
   ps.classList.remove("on"); $("#psScrim").classList.remove("on"); ps.setAttribute("aria-hidden", "true");
   if (!$("#drawer").classList.contains("on")) document.body.style.overflow = "";
-  if (silent) return;
+  if (silent) { sheetPushed = false; return; }
   if (sheetPushed) { sheetPushed = false; history.back(); } else { history.replaceState(null, "", "#/"); }
 }
 $("#psScrim").onclick = () => closeSheet();
@@ -306,7 +328,7 @@ const chip = (ing, { pressed, base = false, price = null, disabled = false } = {
 
 function openProduct(id) {
   const p = byId(id);
-  if (!p || p.visible === false) { toast("Ese producto ya no está en el menú", "error"); return closeSheet(); }
+  if (!p || p.visible === false) { toast("Ese producto ya no está en el menú", "error"); sheetPushed = false; closeSheet(true); history.replaceState(null, "", "#/"); lastHash = location.hash; return; }
   document.title = `${p.name} · ${settings.storeName}`;
   const isPizza = p.type === "pizza";
   const st = { size: sizes().some((z) => z.id === "m") ? "m" : sizes()[0]?.id, half: "", removed: (p.ingredients || []).filter((x) => !ingOk(x)), extras: [], note: "", qty: 1 };
@@ -323,14 +345,14 @@ function openProduct(id) {
       ${isPizza ? `
       <div class="grp"><div class="grp-h"><b>Tamaño</b><small class="req">Elige 1</small></div>
         <div class="seg">${sizes().map((z) => `<button type="button" data-size="${esc(z.id)}" aria-pressed="${st.size === z.id}">${esc(z.name)}<small>${esc((z.detail || "").split(" · ")[0])}</small><em class="num">${usd(p.prices?.[z.id] || 0)}</em></button>`).join("")}</div></div>
-      ${p.halfHalf !== false && halves.length ? `<div class="grp"><div class="grp-h"><b>Mitad y mitad</b><small>Opcional</small></div>
+      ${p.halfHalf !== false && halves.length && st.size !== sizes()[0]?.id ? `<div class="grp"><div class="grp-h"><b>Mitad y mitad</b><small>Opcional</small></div>
         <select class="select" id="halfSel" aria-label="Mitad y mitad"><option value="">Toda de ${esc(p.name)}</option>${halves.map((x) => `<option value="${esc(x.id)}" ${st.half === x.id ? "selected" : ""}>Mitad ${esc(x.name)}</option>`).join("")}</select>
-        <p class="hint">Se cobra el precio de la mitad más cara.</p></div>` : ""}
+        <p class="hint">Se cobra el precio de la mitad más cara.</p></div>` : p.halfHalf !== false && halves.length ? `<div class="grp"><div class="grp-h"><b>Mitad y mitad</b><small>Desde mediana</small></div><p class="hint" style="margin:0">Elige mediana o familiar para combinar dos sabores.</p></div>` : ""}
       ${(p.ingredients || []).length ? `<div class="grp"><div class="grp-h"><b>Ingredientes</b><small>Toca para quitar</small></div>
         <div class="ichips" data-group="base">${(p.ingredients || []).map((x) => ingById(settings, x)).filter(Boolean).map((ing) => chip(ing, { pressed: !st.removed.includes(ing.id), base: true, disabled: ing.available === false })).join("")}</div></div>` : ""}
       ${extras.length ? `<div class="grp"><div class="grp-h"><b>Agrégale</b><small class="${st.extras.length ? "ok" : ""}">${st.extras.length ? `${st.extras.length} extra${st.extras.length > 1 ? "s" : ""}` : "Opcional"}</small></div>
         <div class="ichips" data-group="extra">${extras.map((ing) => chip(ing, { pressed: st.extras.includes(ing.id), price: +ing.price?.[st.size] || 0, disabled: ing.available === false })).join("")}</div></div>` : ""}` : ""}
-      <div class="grp" style="padding-bottom:16px"><div class="grp-h"><b>Indicaciones</b><small>Opcional</small></div><textarea class="textarea" id="note" placeholder="Ej. bien cocida, cortada en cuadritos">${esc(st.note)}</textarea></div>
+      <div class="grp" style="padding-bottom:16px"><div class="grp-h"><b>Indicaciones</b><small>Opcional</small></div><textarea class="textarea" id="note" maxlength="140" placeholder="Ej. bien cocida, cortada en cuadritos">${esc(st.note)}</textarea></div>
     </div>
     <div class="ps-foot"><div class="qty"><button data-q="-1" aria-label="Quitar uno" ${st.qty <= 1 ? "disabled" : ""}>${icon("minus", "sm")}</button><output class="num">${st.qty}</output><button data-q="1" aria-label="Agregar uno">${icon("plus", "sm")}</button></div>
       <button class="btn red" id="addBtn" ${off ? "disabled" : ""}>${off ? "Agotado hoy" : `Agregar · <span class="num">${usd(unit * st.qty)}</span>`}</button></div>`);
@@ -338,7 +360,7 @@ function openProduct(id) {
   paint();
   const keep = (fn) => { const sc = $(".ps-body", ps).scrollTop; st.note = $("#note")?.value || st.note; fn(); paint(); $(".ps-body", ps).scrollTop = sc; };
   ps.onclick = (e) => {
-    const z = e.target.closest("[data-size]"); if (z) return keep(() => (st.size = z.dataset.size));
+    const z = e.target.closest("[data-size]"); if (z) return keep(() => { st.size = z.dataset.size; if (st.size === sizes()[0]?.id) st.half = ""; });
     const ch = e.target.closest("[data-ing]");
     if (ch && !ch.disabled) {
       const id = ch.dataset.ing, g = ch.closest("[data-group]").dataset.group;
@@ -373,7 +395,7 @@ function pizzaPreview(ids) {
 }
 function openBuilder() {
   const B = builder();
-  if (B.enabled === false) { toast("Arma tu pizza no está disponible ahora", "error"); return closeSheet(); }
+  if (B.enabled === false) { toast("Arma tu pizza no está disponible ahora", "error"); sheetPushed = false; closeSheet(true); history.replaceState(null, "", "#/"); lastHash = location.hash; return; }
   document.title = `${builderName()} · ${settings.storeName}`;
   const st = { size: sizes().some((z) => z.id === "m") ? "m" : sizes()[0]?.id, ingredients: [], note: "", qty: 1 };
   const groups = settings.ingredientGroups || [...new Set((settings.ingredients || []).map((i) => i.group))];
@@ -387,7 +409,7 @@ function openBuilder() {
         <div class="seg">${sizes().map((z) => `<button type="button" data-size="${esc(z.id)}" aria-pressed="${st.size === z.id}">${esc(z.name)}<small>${esc((z.detail || "").split(" · ")[0])}</small><em class="num">${usd(B.base?.[z.id] || 0)}</em></button>`).join("")}</div></div>
       ${groups.map((g) => { const list = (settings.ingredients || []).filter((i) => i.group === g); return list.length ? `<div class="grp"><div class="grp-h"><b>${esc(g)}</b><small>Opcional</small></div>
         <div class="ichips">${list.map((ing) => chip(ing, { pressed: st.ingredients.includes(ing.id), price: +ing.price?.[st.size] || 0, disabled: ing.available === false || (!st.ingredients.includes(ing.id) && st.ingredients.length >= max) })).join("")}</div></div>` : ""; }).join("")}
-      <div class="grp" style="padding-bottom:16px"><div class="grp-h"><b>Indicaciones</b><small>Opcional</small></div><textarea class="textarea" id="note" placeholder="Ej. poca salsa">${esc(st.note)}</textarea></div>
+      <div class="grp" style="padding-bottom:16px"><div class="grp-h"><b>Indicaciones</b><small>Opcional</small></div><textarea class="textarea" id="note" maxlength="140" placeholder="Ej. poca salsa">${esc(st.note)}</textarea></div>
     </div>
     <div class="ps-foot"><div class="qty"><button data-q="-1" aria-label="Quitar una" ${st.qty <= 1 ? "disabled" : ""}>${icon("minus", "sm")}</button><output class="num">${st.qty}</output><button data-q="1" aria-label="Agregar una">${icon("plus", "sm")}</button></div>
       <button class="btn red" id="addBtn">Agregar · <span class="num">${usd(unit * st.qty)}</span></button></div>`);
@@ -596,10 +618,10 @@ function paintStep(dir = 1) {
   if (co.step === 1) {
     P.innerHTML = `<form class="co-step ${dir < 0 ? "back" : ""}" id="f1" novalidate>
       <div><h2>Tus datos</h2><p class="lead">Te escribimos por WhatsApp para confirmar tu pedido.</p></div>
-      <label class="field"><span>Nombre</span><input class="input" name="name" autocomplete="name" value="${esc(c.name)}" required>${err("name")}</label>
+      <label class="field"><span>Nombre</span><input class="input" name="name" autocomplete="name" maxlength="60" value="${esc(c.name)}" required>${err("name")}</label>
       <div class="row2">
-        <label class="field"><span>Teléfono (WhatsApp)</span><input class="input" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0412 123 4567" value="${esc(c.phone)}" required>${err("phone")}</label>
-        <label class="field"><span>Cédula (opcional)</span><input class="input" name="idDoc" inputmode="numeric" placeholder="V-12345678" value="${esc(c.idDoc || "")}"></label>
+        <label class="field"><span>Teléfono (WhatsApp)</span><input class="input" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0412 123 4567" maxlength="20" value="${esc(c.phone)}" required>${err("phone")}</label>
+        <label class="field"><span>Cédula (opcional)</span><input class="input" name="idDoc" inputmode="numeric" placeholder="V-12345678" maxlength="15" value="${esc(c.idDoc || "")}"></label>
       </div>
       <div class="co-nav"><button class="btn red">Continuar a la entrega</button></div>
     </form>`;
@@ -608,7 +630,8 @@ function paintStep(dir = 1) {
       const f = Object.fromEntries(new FormData(e.target)), errs = {};
       if (f.name.trim().length < 2) errs.name = "Escribe tu nombre.";
       const ph = f.phone.replace(/\D/g, "").replace(/^58/, "0");
-      if (!/^0?\d{10}$/.test(ph)) errs.phone = "Usa un número venezolano de 11 dígitos, por ejemplo 0412 123 4567.";
+      const ph0 = ph.startsWith("0") ? ph : "0" + ph;
+      if (!/^0(2\d{2}|4(1[246]|2[246]))\d{7}$/.test(ph0)) errs.phone = "Revisa el número: debe ser venezolano, por ejemplo 0412 123 4567 o 0243 123 4567.";
       if (showErrs(errs)) return;
       co.customer = { name: f.name.trim(), phone: ph.startsWith("0") ? ph : "0" + ph, idDoc: f.idDoc.trim() };
       S.set("rp_customer", co.customer);
@@ -625,7 +648,7 @@ function paintStep(dir = 1) {
       ${err("type")}
       <div id="delFields"></div>
       ${d.type !== "mesa" ? `<label class="field"><span>¿Para cuándo?</span><select class="select" name="when"><option value="">${st.open ? "Lo antes posible" : "Apenas abran"}</option>${times.map((t) => `<option ${co.when === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
-      <label class="field"><span>Nota para el pedido (opcional)</span><textarea class="textarea" name="notes" placeholder="Ej.: tocar el timbre, es para un cumpleaños">${esc(co.notes)}</textarea></label>
+      <label class="field"><span>Nota para el pedido (opcional)</span><textarea class="textarea" name="notes" maxlength="200" placeholder="Ej.: tocar el timbre, es para un cumpleaños">${esc(co.notes)}</textarea></label>
       <div class="co-nav"><button type="button" class="btn soft" data-back>Atrás</button><button class="btn red">Continuar al pago</button></div>
     </form>`;
     const fields = () => {
@@ -633,8 +656,8 @@ function paintStep(dir = 1) {
       if (d.type === "retiro") box.innerHTML = `<div class="paybox"><p class="note">${esc(sh.retiro?.note || "")}</p><div class="kv"><span>Dirección</span><b>${esc(settings.address)}</b></div></div>`;
       else if (d.type === "delivery") box.innerHTML = `<div class="co-step">
         <label class="field"><span>Zona</span><select class="select" name="zone"><option value="">Elige tu zona</option>${zones.map((z) => `<option ${d.zone === z.name ? "selected" : ""} value="${esc(z.name)}">${esc(z.name)} · ${usd(z.cost)}</option>`).join("")}</select>${err("zone")}</label>
-        <label class="field"><span>Dirección y punto de referencia</span><textarea class="textarea" name="address" placeholder="Urbanización, calle, casa o edificio, al lado de…">${esc(d.address || "")}</textarea>${err("address")}</label></div>`;
-      else if (d.type === "mesa") box.innerHTML = `<div class="co-step"><p class="note">${esc(sh.mesa?.note || "")}</p><label class="field"><span>Número de mesa</span><input class="input" name="table" inputmode="numeric" value="${esc(d.table || table || "")}" placeholder="Ej. 4">${err("table")}</label></div>`;
+        <label class="field"><span>Dirección y punto de referencia</span><textarea class="textarea" name="address" maxlength="220" placeholder="Urbanización, calle, casa o edificio, al lado de…">${esc(d.address || "")}</textarea>${err("address")}</label></div>`;
+      else if (d.type === "mesa") box.innerHTML = `<div class="co-step"><p class="note">${esc(sh.mesa?.note || "")}</p><label class="field"><span>Número de mesa</span><input class="input" name="table" inputmode="numeric" maxlength="3" value="${esc(d.table || table || "")}" placeholder="Ej. 4">${err("table")}</label></div>`;
       else box.innerHTML = "";
     };
     fields();
@@ -655,7 +678,8 @@ function paintStep(dir = 1) {
         const t = totals(), min = +sh.delivery?.min || 0;
         if (min && t.subtotal - t.offerDiscount - t.couponDiscount < min) errs.zone = `El pedido mínimo para delivery es ${usd(min)}.`;
       }
-      if (d.type === "mesa" && !/^\d{1,3}$/.test((d.table || "").trim())) errs.table = "Escribe el número de tu mesa.";
+      const nt = +(d.table || "").trim(), maxT = +sh.mesa?.tables || 99;
+      if (d.type === "mesa" && !(/^\d{1,3}$/.test((d.table || "").trim()) && nt >= 1 && nt <= maxT)) errs.table = `Escribe el número de tu mesa (del 1 al ${maxT}).`;
       if (showErrs(errs)) return;
       if (d.type === "mesa") { table = d.table.trim(); S.set("rp_table", table); }
       co.step = 3; paintStep();
@@ -683,7 +707,7 @@ function paintStep(dir = 1) {
         zelle: kv("Correo Zelle", cfg.email) + kv("Titular", cfg.holder),
         binance: kv("Binance Pay ID", cfg.payId) + kv("Correo", cfg.email),
         punto: `<p class="note">${esc(cfg.note || "")}</p>`,
-        efectivo: `<p class="note">${esc(cfg.note || "")}</p><label class="field"><span>¿Con cuánto pagas? (USD)</span><input class="input" name="cash" type="number" min="0" step="1" inputmode="decimal" value="${esc(pm.cash || "")}" placeholder="Ej. 20"></label><div class="note" id="vuelto"></div>`,
+        efectivo: `<p class="note">${esc(cfg.note || "")}</p><label class="field"><span>¿Con cuánto pagas? (USD)</span><input class="input" name="cash" type="number" min="0" step="1" inputmode="decimal" value="${esc(pm.cash || "")}" placeholder="Ej. 20">${err("cash")}</label><div class="note" id="vuelto"></div>`,
         al_final: `<p class="note">Pide tranquilo: pagas en caja al terminar, con el método que prefieras.</p>`
       }[m];
       box.innerHTML = `<div class="paybox">
@@ -693,10 +717,10 @@ function paintStep(dir = 1) {
       </div>
       ${meta.needsRef ? `<div class="co-step">
         <div class="row2">
-          <label class="field"><span>Número de referencia</span><input class="input" name="reference" inputmode="numeric" value="${esc(pm.reference || "")}" placeholder="Últimos 6 dígitos o más">${err("reference")}</label>
-          <label class="field"><span>${m === "zelle" ? "Nombre del titular Zelle" : m === "binance" ? "Usuario o correo de Binance" : "Teléfono o banco de origen"}</span><input class="input" name="payer" value="${esc(pm.payer || "")}"></label>
+          <label class="field"><span>Número de referencia</span><input class="input" name="reference" inputmode="numeric" maxlength="30" value="${esc(pm.reference || "")}" placeholder="Últimos 6 dígitos o más">${err("reference")}</label>
+          <label class="field"><span>${m === "zelle" ? "Nombre del titular Zelle" : m === "binance" ? "Usuario o correo de Binance" : "Teléfono o banco de origen"}</span><input class="input" name="payer" maxlength="60" value="${esc(pm.payer || "")}"></label>
         </div>
-        <div class="field"><span>Comprobante (captura del pago)</span>
+        <div class="field"><span>Comprobante (captura del pago, opcional pero agiliza la verificación)</span>
           <div id="proofBox">${pm.proof ? proofPrev() : `<label class="drop" id="drop"><input type="file" accept="image/*" hidden id="proofIn">${icon("upload")}<b>Sube la captura</b><span>Toca para elegirla o arrástrala aquí</span></label>`}</div></div>
       </div>` : ""}`;
       bindProof(); paintVuelto();
@@ -730,6 +754,7 @@ function paintStep(dir = 1) {
       const errs = {};
       if (!pm.method) errs.method = "Elige un método de pago.";
       else if (payMeta(pm.method).needsRef && !/^\d{4,}$/.test((pm.reference || "").replace(/\D/g, ""))) errs.reference = "Escribe la referencia del pago (al menos 4 dígitos).";
+      if (pm.method === "efectivo" && pm.cash !== "" && pm.cash != null && +pm.cash > 0 && +pm.cash < totals(shipCost()).total) errs.cash = `Con ${usd(+pm.cash)} no alcanza: el total es ${usd(totals(shipCost()).total)}. Deja el campo vacío si pagas exacto.`;
       if (showErrs(errs)) return;
       await placeOrder($("#place"));
     };
@@ -746,7 +771,12 @@ function showErrs(errs) {
   return !!first;
 }
 
+let placing = false;
 async function placeOrder(btn) {
+  if (placing) return; placing = true;
+  try { await placeOrderInner(btn); } finally { placing = false; }
+}
+async function placeOrderInner(btn) {
   const fresh = await db.listProducts(); products = fresh;
   const bad = cartLines().filter((l) => !l.ok);
   if (bad.length) { toast(`${bad[0].name}: algo se agotó hoy. Revisa tu pedido.`, "error"); openCart(); return; }
@@ -828,7 +858,7 @@ async function renderTrack(number = "") {
     ${!number && mine.length ? `<div class="chips-s">${mine.map((n) => `<a class="chip-s" href="#/seguimiento/${esc(n)}">${esc(n)}</a>`).join("")}</div>` : ""}
     <div id="tres"></div>
   </div>`;
-  $("#tf").onsubmit = (e) => { e.preventDefault(); const n = normalizeNo(e.target.n.value); if (n) navigate(`#/seguimiento/${n}`); };
+  $("#tf").onsubmit = (e) => { e.preventDefault(); const n = normalizeNo(e.target.n.value); if (n) navigate(`#/seguimiento/${n}`); else $("#tres").innerHTML = `<div class="panel"><p class="lead" style="margin:0">Escribe el número que te dimos al pedir, por ejemplo <b>RP-0012</b>. También lo tienes en el mensaje de WhatsApp.</p></div>`; };
   if (!number) return;
   const res = $("#tres");
   res.innerHTML = `<div class="skel" style="height:220px"></div>`;
