@@ -59,7 +59,7 @@ function nextStatus(o) {
 
 function renderLogin(msg = "") {
   root.innerHTML = `<div class="login"><form class="login-card" id="lf" novalidate>
-    <a class="brand" href="index.html" aria-label="Ver el menú">${brandHTML()}</a>
+    <a class="brand" href="#/" aria-label="Ver el menú">${brandHTML()}</a>
     <h1>Panel del negocio</h1>
     ${DEMO ? `<div class="login-hint">Modo demo. Entra con <b>${DEMO_ADMIN.email}</b> y la clave <b>${DEMO_ADMIN.password}</b>.</div>` : ""}
     <label class="field"><span>Correo</span><input class="input" name="email" type="email" autocomplete="username" required value="${DEMO ? DEMO_ADMIN.email : ""}"></label>
@@ -85,11 +85,11 @@ function startSession() {
   const tabs = allowed().length > 5 ? allowed().slice(0, 4) : allowed();
   root.innerHTML = `<div class="shell">
     <nav class="side" aria-label="Secciones">
-      <a class="brand" href="index.html" target="_blank" title="Ver el menú">${brandHTML()}</a>
-      ${allowed().map(([k, v]) => `<a class="nav" href="#${k}" data-v="${k}">${icon(v.icon)}${v.label}<span class="pill" data-pill="${k}" hidden></span></a>`).join("")}
+      <a class="brand" href="#/" title="Ver el menú">${brandHTML()}</a>
+      ${allowed().map(([k, v]) => `<a class="nav" href="#panel-${k}" data-v="${k}">${icon(v.icon)}${v.label}<span class="pill" data-pill="${k}" hidden></span></a>`).join("")}
       <div class="side-foot">
         <span class="nav conn" id="conn">${icon("refresh")}<span>Conectado</span></span>
-        <a class="nav" href="index.html" target="_blank">${icon("external")}Ver el menú</a>
+        <a class="nav" href="#/">${icon("external")}Ver el menú</a>
         <a class="nav" href="#" data-logout>${icon("logout")}Salir</a>
         <small>${esc(user.name || user.email || "")} · ${ROLES[role()]}</small>
       </div>
@@ -99,12 +99,12 @@ function startSession() {
         <span class="net-pill" id="netPill" hidden>Sin internet · guardando en este equipo</span>
         <button class="btn soft sm" id="storeSt" title="Abrir o cerrar la tienda"></button>
         <button class="icon-btn bell" id="bell" title="Activar avisos de pedidos nuevos" aria-label="Avisos de pedidos nuevos">${icon("bell")}<span class="dot"></span></button>
-        <a class="icon-btn" href="index.html" target="_blank" title="Ver el menú" aria-label="Ver el menú">${icon("external")}</a>
+        <a class="icon-btn" href="#/" title="Ver el menú" aria-label="Ver el menú">${icon("external")}</a>
         <button class="icon-btn" data-logout title="Salir" aria-label="Salir">${icon("logout")}</button>
       </header>
       <div id="view"></div>
     </div>
-    <nav class="tabs" aria-label="Secciones" style="grid-template-columns:repeat(${Math.min(5, allowed().length)},1fr)">${tabs.map(([k, v]) => `<a class="tab" href="#${k}" data-v="${k}">${icon(v.icon)}${v.short || v.label}<span class="pill" data-pill="${k}" hidden></span></a>`).join("")}${allowed().length > 5 ? `<button class="tab" id="moreTab">${icon("menu")}Más</button>` : ""}</nav>
+    <nav class="tabs" aria-label="Secciones" style="grid-template-columns:repeat(${Math.min(5, allowed().length)},1fr)">${tabs.map(([k, v]) => `<a class="tab" href="#panel-${k}" data-v="${k}">${icon(v.icon)}${v.short || v.label}<span class="pill" data-pill="${k}" hidden></span></a>`).join("")}${allowed().length > 5 ? `<button class="tab" id="moreTab">${icon("menu")}Más</button>` : ""}</nav>
   </div>
   <div class="sheet-scrim" id="scrim"></div>
   <aside class="sheet" id="sheet" aria-hidden="true"></aside>`;
@@ -127,7 +127,7 @@ function startSession() {
   $("#scrim").onclick = closeSheet;
   $("#moreTab")?.addEventListener("click", () => {
     const sh = $("#sheet");
-    sh.innerHTML = `<div class="sheet-head"><h2>Más</h2><button class="icon-btn" data-close aria-label="Cerrar">${icon("x")}</button></div><div class="sheet-body more-menu">${allowed().slice(4).map(([k, v]) => `<a class="orow" href="#${k}" style="grid-template-columns:auto 1fr">${icon(v.icon)}<b>${v.label}</b></a>`).join("")}<a class="orow" href="index.html" target="_blank" style="grid-template-columns:auto 1fr">${icon("external")}<b>Ver el menú</b></a></div>`;
+    sh.innerHTML = `<div class="sheet-head"><h2>Más</h2><button class="icon-btn" data-close aria-label="Cerrar">${icon("x")}</button></div><div class="sheet-body more-menu">${allowed().slice(4).map(([k, v]) => `<a class="orow" href="#panel-${k}" style="grid-template-columns:auto 1fr">${icon(v.icon)}<b>${v.label}</b></a>`).join("")}<a class="orow" href="#/" style="grid-template-columns:auto 1fr">${icon("external")}<b>Ver el menú</b></a></div>`;
     sh.onclick = (e) => { if (e.target.closest("[data-close]") || e.target.closest("a")) closeSheet(); };
     openSheet();
   });
@@ -169,10 +169,10 @@ async function housekeeping() {
   }
 }
 
-function navigate(v) { if (location.hash !== "#" + v) location.hash = v; else route(); }
+function navigate(v) { if (location.hash !== "#panel-" + v) location.hash = "panel-" + v; else route(); }
 function route() {
   const def = role() === "cocina" ? "cocina" : role() === "cajero" ? "cocina" : "inicio";
-  const v = location.hash.slice(1) || def;
+  const v = location.hash.replace(/^#panel-?/, "") || def;
   view = VIEWS[v] && VIEWS[v].roles.includes(role()) ? v : allowed()[0][0];
   $$("[data-v]").forEach((a) => a.classList.toggle("on", a.dataset.v === view));
   $("#vtitle").textContent = VIEWS[view].label;
@@ -259,16 +259,16 @@ function viewHome(el) {
   const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 6), tmax = top[0]?.[1] || 1;
   const offProducts = products.filter((p) => p.visible !== false && p.available === false), offIng = (settings.ingredients || []).filter((i) => i.available === false);
   const alerts = [
-    orders.filter(NEEDS).length && `<a class="alert-row" href="#pedidos">${icon("receipt", "sm")}<span><b>${orders.filter(NEEDS).length} pedido(s) por confirmar</b> · revisa el pago y pásalos a cocina</span>${icon("chevron", "sm")}</a>`,
-    offProducts.length && `<a class="alert-row" href="#menu">${icon("pizza", "sm")}<span><b>${offProducts.length} producto(s) agotado(s) hoy</b> · ${esc(offProducts.slice(0, 3).map((p) => p.name).join(", "))}</span>${icon("chevron", "sm")}</a>`,
-    offIng.length && `<a class="alert-row" href="#ingredientes">${icon("layers", "sm")}<span><b>${offIng.length} ingrediente(s) agotado(s)</b> · ${esc(offIng.slice(0, 3).map((p) => p.name).join(", "))}</span>${icon("chevron", "sm")}</a>`,
-    Date.now() - (settings.rateUpdatedAt || 0) > 24 * 3600e3 && `<a class="alert-row" href="#ajustes">${icon("coin", "sm")}<span><b>Revisa la tasa BCV</b> · tiene más de un día sin actualizarse</span>${icon("chevron", "sm")}</a>`
+    orders.filter(NEEDS).length && `<a class="alert-row" href="#panel-pedidos">${icon("receipt", "sm")}<span><b>${orders.filter(NEEDS).length} pedido(s) por confirmar</b> · revisa el pago y pásalos a cocina</span>${icon("chevron", "sm")}</a>`,
+    offProducts.length && `<a class="alert-row" href="#panel-menu">${icon("pizza", "sm")}<span><b>${offProducts.length} producto(s) agotado(s) hoy</b> · ${esc(offProducts.slice(0, 3).map((p) => p.name).join(", "))}</span>${icon("chevron", "sm")}</a>`,
+    offIng.length && `<a class="alert-row" href="#panel-ingredientes">${icon("layers", "sm")}<span><b>${offIng.length} ingrediente(s) agotado(s)</b> · ${esc(offIng.slice(0, 3).map((p) => p.name).join(", "))}</span>${icon("chevron", "sm")}</a>`,
+    Date.now() - (settings.rateUpdatedAt || 0) > 24 * 3600e3 && `<a class="alert-row" href="#panel-ajustes">${icon("coin", "sm")}<span><b>Revisa la tasa BCV</b> · tiene más de un día sin actualizarse</span>${icon("chevron", "sm")}</a>`
   ].filter(Boolean);
   el.innerHTML = `<div class="content">
     <div class="kpis">
       <div class="kpi" style="--i:0"><span>Ventas de hoy</span><b class="num">${usd(sum(today))}</b><small>${today.length} pedidos · ${today.filter(local).length} en el local</small></div>
       <div class="kpi" style="--i:1"><span>Ventas del mes</span><b class="num">${usd(sum(month))}</b><small>${month.length} pedidos · prom. ${usd(month.length ? sum(month) / month.length : 0)}</small></div>
-      <a class="kpi" style="--i:2" href="#cocina"><span>En cocina ahora</span><b class="num">${orders.filter((o) => ["confirmado", "preparando"].includes(o.status)).length}</b><small>${orders.filter(NEEDS).length} por confirmar</small></a>
+      <a class="kpi" style="--i:2" href="#panel-cocina"><span>En cocina ahora</span><b class="num">${orders.filter((o) => ["confirmado", "preparando"].includes(o.status)).length}</b><small>${orders.filter(NEEDS).length} por confirmar</small></a>
       <div class="kpi" style="--i:3"><span>Tasa BCV</span><b class="num">${bsRaw(settings.bcvRate)}</b><small>${settings.rateUpdatedAt ? "Revisada " + ago(settings.rateUpdatedAt) : "Sin actualizar"}</small></div>
     </div>
     ${alerts.length ? `<section class="alerts">${alerts.join("")}</section>` : ""}
@@ -746,7 +746,7 @@ function viewSettings(el) {
   const payFields = { pagomovil: [["bank", "Banco"], ["phone", "Teléfono"], ["id", "Cédula / RIF"], ["holder", "Titular"]], transferencia: [["bank", "Banco"], ["account", "Número de cuenta"], ["holder", "Titular"], ["id", "Cédula / RIF"]], zelle: [["email", "Correo Zelle"], ["holder", "Titular"]], binance: [["payId", "Binance Pay ID"], ["email", "Correo"]], punto: [["note", "Mensaje para el cliente"]], efectivo: [["note", "Mensaje para el cliente"]] };
   const tplNames = { order: "Mensaje del cliente al hacer el pedido", aprobado: "Pedido confirmado", rechazado: "Pago no verificado", en_camino: "En camino", listo: "Listo para retirar", entregado: "Agradecimiento" };
   const PH = ["cliente", "numero", "total", "totalBs", "productos", "metodo", "referencia", "entrega"];
-  const base = location.href.replace(/admin\.html.*$/, "index.html");
+  const base = location.href.split("#")[0].replace(/admin\.html$/, "index.html");
   el.innerHTML = `<div class="content">
     <div class="subnav">${Object.entries(SECTIONS).map(([k, v]) => `<button class="chip ${aj.section === k ? "on" : ""}" data-sec-tab="${k}">${v}</button>`).join("")}</div>
     ${sec("general", `

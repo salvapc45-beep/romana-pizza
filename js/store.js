@@ -121,7 +121,7 @@ function paintChrome() {
           <li><a href="${esc(settings.mapsUrl || "#")}" target="_blank" rel="noopener">${icon("pin")}${esc(settings.address || "")}</a></li>
           <li><span class="foot-plain">${icon("clock")}${esc(openState(settings).label)}</span></li></ul></div>
       </div>
-      <div class="foot-legal"><span>© ${new Date().getFullYear()} ${esc(settings.storeName)}</span><span>Precios en USD · Bs. a tasa BCV ${bsRaw(rate())}</span><a href="admin.html">Panel del negocio</a></div>
+      <div class="foot-legal"><span>© ${new Date().getFullYear()} ${esc(settings.storeName)}</span><span>Precios en USD · Bs. a tasa BCV ${bsRaw(rate())}</span><a href="#panel">Panel del negocio</a></div>
     </div>`;
 }
 function setMode(m, t) {
