@@ -37,7 +37,7 @@ npx serve .
 
 Panel demo: `admin.html` → `admin@romanapizza.demo` / `romana2026`.
 
-## Conectar el Firebase de Romana
+## Firebase de Romana (ya conectado: romana-pizza-ab68d)
 
 1. https://console.firebase.google.com → crear proyecto **romana-pizza** (sin Analytics).
 2. Firestore Database → crear → modo producción.

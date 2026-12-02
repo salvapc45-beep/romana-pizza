@@ -5,13 +5,15 @@
 //  Mientras apiKey esté vacío, el menú funciona en MODO DEMO:
 //  los datos se guardan solo en este navegador.
 // ─────────────────────────────────────────────────────────────
+// Proyecto propio de Romana Pizza: romana-pizza-ab68d (no comparte nada con otros proyectos).
+// Estas claves de la web son públicas por diseño: la seguridad la dan las reglas de Firestore.
 export const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyBKpldpR6K6lH0qRSfHg6EEZCVFg6pD22c",
+  authDomain: "romana-pizza-ab68d.firebaseapp.com",
+  projectId: "romana-pizza-ab68d",
+  storageBucket: "romana-pizza-ab68d.firebasestorage.app",
+  messagingSenderId: "721821021899",
+  appId: "1:721821021899:web:903d185998992f733f0d4e"
 };
 
 // Modo demo: sin claves, o forzado con ?demo en localhost (solo para pruebas)

@@ -773,6 +773,7 @@ function viewSettings(el) {
     <section class="card-a"><h2>Categorías</h2><p class="sub">Arrastra para cambiar el orden del menú.</p>
       <div class="set-list" id="catList">${(s.categories || []).map((c, i) => `<div class="cat-row" data-ci="${i}"><span class="h">${icon("drag", "sm")}</span><input class="input" data-cat="${i}" value="${esc(c.name)}" aria-label="Nombre de la categoría"><button class="icon-btn" data-rmcat="${i}" aria-label="Eliminar categoría">${icon("trash", "sm")}</button></div>`).join("")}</div>
       <button class="btn soft sm" id="addCat" style="margin-top:12px">${icon("plus", "sm")}Agregar categoría</button></section>
+    <section class="card-a"><h2>Copia de seguridad</h2><p class="sub">Descarga un archivo con el menú, los ajustes, los cupones y los pedidos. Guárdalo en tu computadora o Drive una vez por semana.</p><button class="btn soft sm" id="backup">${icon("download", "sm")}Descargar copia</button></section>
     ${DEMO ? `<section class="card-a"><h2>Modo demo</h2><p class="sub">Borra los pedidos y vuelve al menú de ejemplo en este navegador.</p><button class="btn badb sm" id="resetDemo">Reiniciar datos de prueba</button></section>` : ""}`)}
     ${sec("horario", `
     <section class="card-a"><h2>Horario de atención</h2><p class="sub">Fuera de este horario el menú se ve, y los clientes pueden dejar su pedido programado. Con el botón de arriba puedes abrir o cerrar a mano.</p>
@@ -829,6 +830,17 @@ function viewSettings(el) {
     const rz = ev.target.closest("[data-rmz]"); if (rz) { draft.shipping.delivery.zones.splice(+rz.dataset.rmz, 1); await commit("Zona eliminada"); return; }
     if (ev.target.closest("#discard")) { dirty = false; render(); return; }
     if (ev.target.closest("#saveS")) { await commit("Ajustes guardados"); return; }
+    if (ev.target.closest("#backup")) {
+      const b = ev.target.closest("#backup"); b.classList.add("is-loading");
+      try {
+        const data = { app: "romana-pizza", exportedAt: new Date().toISOString(), settings, products, coupons: await db.listCoupons(), orders };
+        const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+        const a = Object.assign(document.createElement("a"), { href: url, download: `romana-pizza-respaldo-${new Date().toISOString().slice(0, 10)}.json` });
+        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+        toast("Copia descargada");
+      } catch (err) { console.error(err); toast("No se pudo crear la copia", "error"); }
+      b.classList.remove("is-loading"); return;
+    }
     if (ev.target.closest("#resetDemo") && confirm("¿Borrar todos los pedidos y volver al menú de ejemplo en este navegador?")) db.resetDemo();
     const tab = ev.target.closest("[data-sec-tab]"); if (tab) { aj.section = tab.dataset.secTab; $$(".sec", el).forEach((x) => (x.hidden = x.dataset.sec !== aj.section)); $$("[data-sec-tab]", el).forEach((x) => x.classList.toggle("on", x === tab)); return; }
     if (ev.target.closest("#rateNow")) { const b = ev.target.closest("#rateNow"); b.classList.add("is-loading"); try { const r = await fetchBcvRate(); await db.saveSettings({ bcvRate: r.rate, rateUpdatedAt: Date.now(), rateSource: "BCV (DolarAPI) " + r.date.slice(0, 10) }); toast(`Tasa actualizada: ${bsRaw(r.rate)}`); } catch { toast("No se pudo consultar la tasa. Escríbela a mano.", "error"); } b.classList.remove("is-loading"); return; }
