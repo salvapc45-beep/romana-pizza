@@ -150,7 +150,11 @@ export function openState(settings, now = new Date()) {
   if (settings?.storeStatus === "abierto") return { open: true, label: "Abierto" };
   if (settings?.storeStatus === "cerrado") return { open: false, label: "Cerrado por hoy", next: "" };
   const d = sch.find((x) => x.day === now.getDay()); const m = now.getHours() * 60 + now.getMinutes();
-  if (d?.open && m >= toMin(d.from) && m < toMin(d.to)) return { open: true, label: `Abierto · cierra ${ampm(d.to)}` };
+  const prev = sch.find((x) => x.day === (now.getDay() + 6) % 7);
+  // Horario que pasa de medianoche (ej. 18:00 a 01:00)
+  const over = (x) => x && toMin(x.to) <= toMin(x.from);
+  if (d?.open && m >= toMin(d.from) && (over(d) || m < toMin(d.to))) return { open: true, label: `Abierto · cierra ${ampm(d.to)}` };
+  if (prev?.open && over(prev) && m < toMin(prev.to)) return { open: true, label: `Abierto · cierra ${ampm(prev.to)}` };
   for (let i = 0; i < 8; i++) {
     const day = (now.getDay() + i) % 7, x = sch.find((y) => y.day === day);
     if (!x?.open) continue;

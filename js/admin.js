@@ -45,6 +45,13 @@ function nextStatus(o) {
   return null;
 }
 
+// Solo las claves de primer nivel que cambiaron: así un guardado nunca pisa lo que otro equipo cambió en otra sección
+function changedKeys(before, after) {
+  const out = {};
+  for (const k of Object.keys(after)) if (JSON.stringify(after[k]) !== JSON.stringify(before[k])) out[k] = after[k];
+  return out;
+}
+
 // ───────── Arranque y sesión ─────────
 (async function boot() {
   db = await getDB();
@@ -382,9 +389,12 @@ async function paintOrder(o) {
   const tpls = settings.templates || {}, phone = o.customer?.phone;
   const waBtn = (k, label) => tpls[k] && phone ? `<a class="wa-chip" target="_blank" rel="noopener" href="${waLink(waPhone(phone), fill(tpls[k], tplData(o)))}">${icon("whatsapp")}${label}</a>` : "";
   const scroll = $(".sheet-body", sh)?.scrollTop || 0, n = nextStatus(o);
+  const expected = o.items.reduce((sum, i) => { if (i.productId === BUILD_ID) return sum + unitPrice(settings, null, i) * i.qty; const p = products.find((x) => x.id === i.productId); if (!p) return NaN; return sum + unitPrice(settings, p, { ...i, halfProduct: i.half ? products.find((x) => x.id === i.half) : null }) * i.qty; }, 0);
+  const mismatch = o.source !== "caja" && Number.isFinite(expected) && Math.abs(expected - o.pricing.subtotal) > 0.01;
   sh.innerHTML = `
     <div class="sheet-head"><h2 class="num">${esc(o.number)}</h2><span class="status ${st.tone}">${st.label}</span><button class="icon-btn" data-close aria-label="Cerrar">${icon("x")}</button></div>
     <div class="sheet-body">
+      ${mismatch ? `<div class="knote">Ojo: con los precios actuales del menú este pedido sumaría ${usd(expected)} y llegó con ${usd(o.pricing.subtotal)}. Puede ser un cambio de precio reciente; revísalo antes de confirmar.</div>` : ""}
       <p class="muted" style="margin:0">${esc(srcLabel(o))} · recibido ${dateTime(o.createdAt)} · ${ago(o.createdAt)}${o.when ? ` · <b>para las ${esc(o.when)}</b>` : ""}</p>
       <div class="block-a"><h3>Productos</h3><ul class="kitems">${itemLines(o)}</ul>
         <div class="sum num" style="border-top:1px solid var(--line);padding-top:10px;display:grid;gap:4px;font-size:14px">
@@ -604,7 +614,7 @@ function editProduct(id) {
     try {
       const pid = base?.id || "p-" + db.newId();
       if (!base) Object.assign(data, { order: Math.max(0, ...products.map((p) => p.order || 0)) + 1, createdAt: Date.now() });
-      const r = await db.write([{ col: "products", id: pid, data }]);
+      const r = await db.write([{ col: "products", id: pid, data, merge: !!base }]);
       toast(r?.pending ? "Guardado en este equipo: se enviará apenas haya conexión" : base ? "Producto actualizado" : "Producto creado"); closeSheet();
     } catch (err) { console.error(err); sv.classList.remove("is-loading"); toast(err.message || "No se pudo guardar", "error"); }
   };
@@ -613,7 +623,7 @@ function editProduct(id) {
 // ───────── Ingredientes y Arma tu pizza ─────────
 let ingDirty = false, ingDraft = null;
 function viewIngredients(el) {
-  ingDraft = JSON.parse(JSON.stringify({ ingredients: settings.ingredients || [], ingredientGroups: settings.ingredientGroups || [], builder: settings.builder || {} })); ingDirty = false;
+  ingDraft = JSON.parse(JSON.stringify({ ingredients: settings.ingredients || [], ingredientGroups: settings.ingredientGroups || [], builder: settings.builder || {} })); ingDirty = false; const ingOrig = JSON.parse(JSON.stringify(ingDraft));
   const d = ingDraft, owner = isOwner();
   const used = (id) => products.filter((p) => (p.ingredients || []).includes(id)).length;
   el.innerHTML = `<div class="content">
@@ -640,7 +650,7 @@ function viewIngredients(el) {
     <div class="save-bar" id="saveBar"><span>Tienes cambios sin guardar</span><div style="display:flex;gap:8px"><button class="btn soft sm" id="discard">Descartar</button><button class="btn red sm" id="saveI">Guardar</button></div></div>
   </div>`;
   const mark = () => { ingDirty = true; $("#saveBar").classList.add("on"); };
-  const save = async (msg = "Cambios guardados") => { const b = $("#saveI"); b?.classList.add("is-loading"); try { await db.saveSettings(ingDraft); ingDirty = false; toast(msg); render(); } catch (err) { console.error(err); toast("No se pudo guardar", "error"); b?.classList.remove("is-loading"); } };
+  const save = async (msg = "Cambios guardados") => { const b = $("#saveI"); b?.classList.add("is-loading"); try { const patch = changedKeys(ingOrig, ingDraft); if (Object.keys(patch).length) await db.saveSettings(patch); ingDirty = false; toast(msg); render(); } catch (err) { console.error(err); toast("No se pudo guardar", "error"); b?.classList.remove("is-loading"); } };
   el.oninput = (e) => {
     const t = e.target, row = t.closest("[data-i]");
     if (row && t.dataset.f) { const x = d.ingredients[+row.dataset.i]; if (t.dataset.f.startsWith("price.")) (x.price ??= {})[t.dataset.f.slice(6)] = +t.value || 0; else x[t.dataset.f] = t.value; mark(); }
@@ -653,7 +663,7 @@ function viewIngredients(el) {
   };
   el.onclick = async (e) => {
     const rm = e.target.closest("[data-rmi]");
-    if (rm) { const x = d.ingredients[+rm.dataset.rmi]; const n = used(x.id); if (!confirm(n ? `${x.name} lo usan ${n} pizza(s). Si lo eliminas, se quita de esas pizzas. ¿Eliminar?` : `¿Eliminar ${x.name}?`)) return; d.ingredients.splice(+rm.dataset.rmi, 1); await save("Ingrediente eliminado"); return; }
+    if (rm) { const x = d.ingredients[+rm.dataset.rmi]; const n = used(x.id); if (!confirm(n ? `${x.name} lo usan ${n} pizza(s). Si lo eliminas, se quita de esas pizzas. ¿Eliminar?` : `¿Eliminar ${x.name}?`)) return; d.ingredients.splice(+rm.dataset.rmi, 1); await save("Ingrediente eliminado"); const ops = products.filter((p) => (p.ingredients || []).includes(x.id) || (p.extras || []).includes(x.id)).map((p) => ({ col: "products", id: p.id, data: { ingredients: (p.ingredients || []).filter((y) => y !== x.id), extras: (p.extras || []).filter((y) => y !== x.id), updatedAt: Date.now() }, merge: true })); if (ops.length) await db.write(ops); return; }
     if (e.target.closest("#discard")) { ingDirty = false; return render(); }
     if (e.target.closest("#saveI")) return save();
   };
@@ -738,7 +748,7 @@ let dirty = false, draft = null;
 const aj = { section: "general" };
 const SECTIONS = { general: "General", horario: "Horario", pagos: "Pagos y entregas", mesas: "Mesas y QR", mensajes: "Mensajes", usuarios: "Usuarios" };
 function viewSettings(el) {
-  draft = JSON.parse(JSON.stringify(settings)); dirty = false;
+  draft = JSON.parse(JSON.stringify(settings)); dirty = false; const orig = JSON.parse(JSON.stringify(settings));
   const s = draft, pay = s.payments || {}, sh = s.shipping || {};
   sh.delivery ??= { enabled: true, zones: [] }; sh.retiro ??= { enabled: true }; sh.mesa ??= { enabled: true, tables: 10 };
   const sec = (k, html) => `<div class="sec" data-sec="${k}" ${aj.section === k ? "" : "hidden"}>${html}</div>`;
@@ -831,7 +841,7 @@ function viewSettings(el) {
   if (uf) uf.onsubmit = async (ev) => { ev.preventDefault(); const f = Object.fromEntries(new FormData(uf)); const b = uf.querySelector(".btn"); b.classList.add("is-loading"); try { await db.createUser(f); toast(`Usuario ${f.email} creado`); uf.reset(); } catch (err) { toast(err.message, "error"); } b.classList.remove("is-loading"); };
   async function commit(msg) {
     const b = $("#saveS"); b?.classList.add("is-loading");
-    try { await db.saveSettings(draft); dirty = false; if (msg) toast(msg); render(); }
+    try { const patch = changedKeys(orig, draft); if (Object.keys(patch).length) await db.saveSettings(patch); dirty = false; if (msg) toast(msg); render(); }
     catch (err) { console.error(err); toast("No se pudieron guardar los ajustes", "error"); b?.classList.remove("is-loading"); }
   }
   if (window.Sortable && $("#catList")) Sortable.create($("#catList"), { handle: ".h", animation: 200, onEnd: () => { draft.categories = $$("#catList .cat-row").map((r) => draft.categories[+r.dataset.ci]); commit("Orden de categorías guardado"); } });

@@ -31,7 +31,7 @@ const rate = () => +settings?.bcvRate || 0;
 const byId = (id) => products.find((p) => p.id === id);
 const catName = (id) => settings?.categories?.find((c) => c.id === id)?.name || "";
 const sizes = () => settings?.sizes || [];
-const ingOk = (id) => ingById(settings, id)?.available !== false;
+const ingOk = (id) => { const g = ingById(settings, id); return !!g && g.available !== false; };
 const fromPrice = (p) => (p.type === "pizza" ? Math.min(...sizes().map((z) => +p.prices?.[z.id] || Infinity)) : +p.price || 0);
 const builder = () => settings?.builder || {};
 const builderName = () => builder().name || "Arma tu pizza";
@@ -557,6 +557,7 @@ function slots() {
   const start = new Date(now); start.setHours(fh, fm, 0, 0);
   if (t < start) t = start; t.setMinutes(Math.ceil((t.getMinutes() + (st.open ? 45 : 0)) / 30) * 30);
   const end = new Date(now); end.setHours(th, tm, 0, 0);
+  if (end <= start) end.setDate(end.getDate() + 1);
   while (t <= end && out.length < 10) { out.push(`${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`); t = new Date(t.getTime() + 30 * 60000); }
   return out;
 }
@@ -607,7 +608,7 @@ function paintStep(dir = 1) {
       const f = Object.fromEntries(new FormData(e.target)), errs = {};
       if (f.name.trim().length < 2) errs.name = "Escribe tu nombre.";
       const ph = f.phone.replace(/\D/g, "").replace(/^58/, "0");
-      if (!/^0?4\d{9}$/.test(ph)) errs.phone = "Usa un número venezolano, por ejemplo 0412 123 4567.";
+      if (!/^0?\d{10}$/.test(ph)) errs.phone = "Usa un número venezolano de 11 dígitos, por ejemplo 0412 123 4567.";
       if (showErrs(errs)) return;
       co.customer = { name: f.name.trim(), phone: ph.startsWith("0") ? ph : "0" + ph, idDoc: f.idDoc.trim() };
       S.set("rp_customer", co.customer);
