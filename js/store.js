@@ -866,7 +866,8 @@ async function renderTrack(number = "") {
     const tr = await db.getTracking(normalizeNo(number)).catch(() => null);
     if (!$("#tres")) return clearInterval(trackTimer);
     if (!tr) { res.innerHTML = `<div class="panel"><h2>No encontramos ese pedido</h2><p class="lead" style="margin:0">Revisa el número o escríbenos por <a href="${waLink(settings.whatsapp, `Hola, quiero consultar mi pedido ${number}`)}" target="_blank" rel="noopener">WhatsApp</a>.</p></div>`; return clearInterval(trackTimer); }
-    const flow = flowFor(tr.deliveryType, tr.status === "pendiente" ? "pendiente" : "por_verificar");
+    const first = (tr.history || [])[0]?.status || tr.status;
+    const flow = flowFor(tr.deliveryType, first === "pendiente" ? "pendiente" : "por_verificar");
     const reached = new Map((tr.history || []).map((h) => [h.status, h.at]));
     const cur = flow.indexOf(tr.status);
     res.innerHTML = `<div class="panel" style="display:grid;gap:18px">
